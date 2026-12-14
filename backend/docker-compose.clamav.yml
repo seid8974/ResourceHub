@@ -1,0 +1,9 @@
+services:
+  clamav:
+    image: clamav/clamav:stable
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3310:3310"
+    environment:
+      # The API accepts files up to 25 MiB; ClamAV's stream limit must be larger.
+      CLAMD_CONF_StreamMaxLength: 30M

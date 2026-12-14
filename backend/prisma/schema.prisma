@@ -1,6 +1,8 @@
+
+
 generator client {
   provider = "prisma-client"
-  output   = "../src/generated/prisma"
+  output   = "../generated/prisma"
 }
 
 datasource db {
@@ -32,23 +34,30 @@ enum ReportStatus {
 }
 
 // Better Auth core user model plus ResourceHub's platform role.
+
 model User {
-  id            String      @id @default(cuid())
-  name          String
-  email         String      @unique
-  emailVerified Boolean     @default(false)
-  image         String?
-  role          Role        @default(USER)
-  createdAt     DateTime    @default(now())
-  updatedAt     DateTime    @updatedAt
-  sessions      Session[]
-  accounts      Account[]
-  resources     Resource[]
-  favorites     Favorite[]
-  downloads     Download[]
-  reportsFiled  Report[]    @relation("ReportReporter")
-  reportsReviewed Report[]  @relation("ReportReviewer")
-  auditLogs     AuditLog[]
+  id              String     @id @default(cuid())
+  name            String
+  email           String     @unique
+  emailVerified   Boolean    @default(false)
+  image           String?
+  role            Role       @default(USER)
+  banned          Boolean    @default(false)
+  banReason       String?
+  banExpires      DateTime?
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @updatedAt
+  sessions        Session[]
+  accounts        Account[]
+  resources       Resource[]
+  favorites       Favorite[]
+  preferences     MemberPreference?
+  downloads       Download[]
+  reportsFiled    Report[]   @relation("ReportReporter")
+  reportsReviewed Report[]   @relation("ReportReviewer")
+  auditLogs       AuditLog[]
+
+  @@map("user")
 }
 
 model Session {
@@ -60,29 +69,32 @@ model Session {
   ipAddress String?
   userAgent String?
   userId    String
+  impersonatedBy String?
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
+  @@map("session")
 }
 
 model Account {
   id                    String    @id @default(cuid())
   accountId             String
-  providerId             String
-  userId                 String
-  user                   User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  accessToken            String?
-  refreshToken           String?
-  idToken                String?
-  accessTokenExpiresAt   DateTime?
-  refreshTokenExpiresAt  DateTime?
-  scope                  String?
-  password               String?
-  createdAt              DateTime  @default(now())
-  updatedAt              DateTime  @updatedAt
+  providerId            String
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
 
   @@unique([providerId, accountId])
   @@index([userId])
+  @@map("account")
 }
 
 model Verification {
@@ -94,6 +106,7 @@ model Verification {
   updatedAt  DateTime @updatedAt
 
   @@index([identifier])
+  @@map("verification")
 }
 
 model Category {
@@ -107,9 +120,9 @@ model Category {
 }
 
 model Tag {
-  id        String         @id @default(cuid())
-  name      String         @unique
-  createdAt DateTime       @default(now())
+  id        String        @id @default(cuid())
+  name      String        @unique
+  createdAt DateTime      @default(now())
   resources ResourceTag[]
 }
 
@@ -163,6 +176,17 @@ model Favorite {
   @@index([resourceId])
 }
 
+model MemberPreference {
+  id        String   @id @default(cuid())
+  userId    String   @unique
+  data      Json     @default("{}")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("member_preference")
+}
+
 model Download {
   id         String   @id @default(cuid())
   resourceId String
@@ -178,6 +202,7 @@ model Download {
 model Report {
   id            String       @id @default(cuid())
   reason        String
+  details       String?
   status        ReportStatus @default(PENDING)
   decisionNotes String?
   reporterId    String?
@@ -206,4 +231,13 @@ model AuditLog {
 
   @@index([targetType, targetId])
   @@index([createdAt])
+}
+
+model RateLimitBucket {
+  key     String   @id
+  count   Int
+  resetAt DateTime @map("reset_at") @db.Timestamptz(6)
+
+  @@index([resetAt])
+  @@map("rate_limit_bucket")
 }
